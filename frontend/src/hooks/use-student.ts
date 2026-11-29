@@ -1,13 +1,13 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { useAuth } from "@clerk/nextjs"
+import { useAppAuth } from "@/hooks/use-app-auth"
 import { studentsApi } from "@/lib/api/students"
 import type { StudentResponse, LedgerResponse } from "@/types/api"
 import { APIError } from "@/lib/api/client"
 
 export function useStudent(id: number) {
-  const { getToken } = useAuth()
+  const { getToken } = useAppAuth()
   const [student, setStudent] = useState<StudentResponse | null>(null)
   const [ledger, setLedger] = useState<LedgerResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)

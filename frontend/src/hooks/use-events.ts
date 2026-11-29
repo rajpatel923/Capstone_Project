@@ -1,13 +1,13 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { useAuth } from "@clerk/nextjs"
+import { useAppAuth } from "@/hooks/use-app-auth"
 import { eventsApi, type EventFilters } from "@/lib/api/events"
 import type { UnlockEventResponse } from "@/types/api"
 import { APIError } from "@/lib/api/client"
 
 export function useEvents(filters: Omit<EventFilters, "cursor"> = {}) {
-  const { getToken } = useAuth()
+  const { getToken } = useAppAuth()
   const [items, setItems] = useState<UnlockEventResponse[]>([])
   const [cursor, setCursor] = useState<number | null>(null)
   const [hasMore, setHasMore] = useState(false)

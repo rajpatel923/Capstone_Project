@@ -1,14 +1,14 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { useAuth } from "@clerk/nextjs"
+import { useAppAuth } from "@/hooks/use-app-auth"
 import { toast } from "sonner"
 import { itemsApi, redemptionsApi } from "@/lib/api/items"
 import type { ItemResponse, ItemCreate, RedemptionCreate, RedemptionResponse } from "@/types/api"
 import { APIError } from "@/lib/api/client"
 
 export function useItems() {
-  const { getToken } = useAuth()
+  const { getToken } = useAppAuth()
   const [data, setData] = useState<ItemResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<APIError | null>(null)

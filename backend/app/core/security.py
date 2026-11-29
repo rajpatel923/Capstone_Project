@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+from datetime import datetime, timedelta, timezone
 
 import pyotp
 from clerk_backend_api import Clerk
@@ -9,10 +10,17 @@ from cryptography.fernet import Fernet
 from app.core.config import settings
 
 # ---------------------------------------------------------------------------
-# Clerk client (singleton)
+# Clerk client (lazy singleton)
 # ---------------------------------------------------------------------------
 
-_clerk = Clerk(bearer_auth=settings.clerk_secret_key)
+_clerk_instance: "Clerk | None" = None
+
+
+def _get_clerk() -> "Clerk":
+    global _clerk_instance
+    if _clerk_instance is None:
+        _clerk_instance = Clerk(bearer_auth=settings.clerk_secret_key)
+    return _clerk_instance
 
 
 def authenticate_clerk_request(request: Requestish) -> str:
@@ -27,7 +35,7 @@ def get_clerk_payload(request: Requestish) -> dict:
         authorized_parties=settings.cors_origins,
         jwt_key=settings.clerk_jwt_key or None,
     )
-    state = _clerk.authenticate_request(request, opts)
+    state = _get_clerk().authenticate_request(request, opts)
     if not state.is_signed_in:
         raise ValueError("Request is not signed in")
     return state.payload
@@ -35,7 +43,7 @@ def get_clerk_payload(request: Requestish) -> dict:
 
 def get_clerk_user_role(user_id: str) -> str | None:
     """Fetch publicMetadata.role for a user via the Clerk backend API."""
-    user = _clerk.users.get(user_id=user_id)
+    user = _get_clerk().users.get(user_id=user_id)
     return (user.public_metadata or {}).get("role")
 
 
@@ -92,3 +100,32 @@ def verify_hmac_signature(body: bytes, signature_header: str, secret: str) -> bo
 
 def hash_api_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode()).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Local JWT (used when AUTH_MODE=local)
+# ---------------------------------------------------------------------------
+
+def create_local_access_token(subject: str) -> str:
+    """Issue a signed JWT for the local admin."""
+    import jwt as pyjwt
+    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.local_jwt_expire_minutes)
+    payload = {"sub": subject, "exp": expire, "role": "admin"}
+    return pyjwt.encode(payload, settings.local_jwt_secret, algorithm="HS256")
+
+
+def verify_local_token(token: str) -> dict:
+    """Decode and verify a local JWT. Raises ValueError on failure."""
+    import jwt as pyjwt
+    try:
+        return pyjwt.decode(token, settings.local_jwt_secret, algorithms=["HS256"])
+    except pyjwt.InvalidTokenError as exc:
+        raise ValueError(f"Invalid local JWT: {exc}") from exc
+
+
+def verify_local_password(plain: str) -> bool:
+    """Compare plain password against the stored bcrypt hash."""
+    from passlib.context import CryptContext
+    return CryptContext(schemes=["bcrypt"], deprecated="auto").verify(
+        plain, settings.local_admin_password_hash
+    )

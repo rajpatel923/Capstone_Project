@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { useAuth } from "@clerk/nextjs"
+import { useAppAuth } from "@/hooks/use-app-auth"
 import { toast } from "sonner"
 import { studentsApi } from "@/lib/api/students"
 import type {
@@ -15,7 +15,7 @@ import type {
 import { APIError } from "@/lib/api/client"
 
 export function useStudents() {
-  const { getToken } = useAuth()
+  const { getToken } = useAppAuth()
   const [data, setData] = useState<StudentListResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<APIError | null>(null)

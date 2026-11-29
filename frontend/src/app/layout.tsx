@@ -14,6 +14,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const IS_LOCAL = process.env.NEXT_PUBLIC_AUTH_MODE === "local"
+
 export const metadata: Metadata = {
   title: "FRZR BURN — Admin",
   description: "FRZR BURN CTF admin dashboard",
@@ -21,7 +23,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <ClerkProvider>
+    <ClerkProvider
+      publishableKey={
+        IS_LOCAL
+          ? (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "pk_placeholder")
+          : process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+      }
+    >
       <html
         lang="en"
         className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}

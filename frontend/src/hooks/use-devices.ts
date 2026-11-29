@@ -1,13 +1,13 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { useAuth } from "@clerk/nextjs"
+import { useAppAuth } from "@/hooks/use-app-auth"
 import { devicesApi } from "@/lib/api/devices"
 import type { DeviceResponse } from "@/types/api"
 import { APIError } from "@/lib/api/client"
 
 export function useDevices() {
-  const { getToken } = useAuth()
+  const { getToken } = useAppAuth()
   const [data, setData] = useState<DeviceResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<APIError | null>(null)

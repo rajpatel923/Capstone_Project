@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { UserButton } from "@clerk/nextjs"
 import { cn } from "cn"
+import { useAppAuth } from "@/hooks/use-app-auth"
 import {
   LayoutDashboard,
   Users,
@@ -22,8 +23,11 @@ const NAV_ITEMS = [
   { href: "/docs", label: "Documentation", icon: BookOpen },
 ]
 
+const IS_LOCAL = process.env.NEXT_PUBLIC_AUTH_MODE === "local"
+
 export function Sidebar() {
   const pathname = usePathname()
+  const { signOut } = useAppAuth()
 
   return (
     <aside className="flex h-screen w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
@@ -64,11 +68,16 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="flex items-center gap-3 border-t border-zinc-800 px-5 py-4">
-        <UserButton
-          appearance={{
-            elements: { avatarBox: "size-7" },
-          }}
-        />
+        {IS_LOCAL ? (
+          <button
+            onClick={() => signOut()}
+            className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+          >
+            Sign out
+          </button>
+        ) : (
+          <UserButton appearance={{ elements: { avatarBox: "size-7" } }} />
+        )}
         <span className="truncate text-xs text-zinc-500">Admin</span>
       </div>
     </aside>
