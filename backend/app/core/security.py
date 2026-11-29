@@ -1,6 +1,6 @@
 import hashlib
 import hmac
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pyotp
 from clerk_backend_api import Clerk
@@ -14,6 +14,7 @@ from app.core.config import settings
 # ---------------------------------------------------------------------------
 
 _clerk_instance: "Clerk | None" = None
+
 
 def _get_clerk() -> "Clerk":
     global _clerk_instance
@@ -108,7 +109,6 @@ def hash_api_key(raw_key: str) -> str:
 def create_local_access_token(subject: str) -> str:
     """Issue a signed JWT for the local admin."""
     import jwt as pyjwt
-    from datetime import timedelta
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.local_jwt_expire_minutes)
     payload = {"sub": subject, "exp": expire, "role": "admin"}
     return pyjwt.encode(payload, settings.local_jwt_secret, algorithm="HS256")
