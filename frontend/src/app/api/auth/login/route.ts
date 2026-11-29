@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.json({ access_token })
   response.cookies.set("frzr_local_token", access_token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.COOKIE_SECURE === "true",
     sameSite: "strict",
     path: "/",
   })
