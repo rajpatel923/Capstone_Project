@@ -15,12 +15,12 @@ export function useAppAuth() {
   if (IS_LOCAL) {
     return {
       getToken: async (): Promise<string | null> => getLocalToken(),
-      signOut: () => { clearLocalToken(); router.push("/sign-in/local") },
+      signOut: async (): Promise<void> => { await clearLocalToken(); router.push("/sign-in/local") },
     }
   }
 
   return {
     getToken: () => clerk.getToken(),
-    signOut: () => clerk.signOut(),
+    signOut: async (): Promise<void> => { await clerk.signOut() },
   }
 }

@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import get_clerk_payload, hash_api_key, get_clerk_user_role
+from app.core.security import get_clerk_payload, hash_api_key, get_clerk_user_role, verify_local_token
 from app.db.models import Device
 from app.db.session import get_db
 
@@ -30,7 +30,6 @@ async def _require_admin_clerk(request: Request) -> str:
 
 
 async def _require_admin_local(request: Request) -> str:
-    from app.core.security import verify_local_token
     auth_header = request.headers.get("Authorization", "")
     if not auth_header.startswith("Bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")

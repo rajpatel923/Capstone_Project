@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,11 +23,12 @@ class Settings(BaseSettings):
     clerk_jwt_key: str = ""  # optional PEM public key for offline JWT verification (no JWKS network call)
 
     # Local auth (used when auth_mode="local")
-    auth_mode: str = "clerk"               # "clerk" | "local"
+    auth_mode: Literal["clerk", "local"] = "clerk"
     local_admin_username: str = ""
     local_admin_password_hash: str = ""    # bcrypt hash of admin password
     local_jwt_secret: str = ""             # random 32-byte hex string
     local_jwt_expire_minutes: int = 480    # 8 hours
+
     totp_encryption_key: str = ""  # Fernet 32-byte base64
     range_webhook_secret: str = ""
     rate_limit_per_minute: int = 10

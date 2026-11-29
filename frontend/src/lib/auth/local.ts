@@ -1,9 +1,9 @@
 const TOKEN_KEY = "frzr_local_token"
-const COOKIE_NAME = "frzr_local_token"
 
 export function saveLocalToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
-  document.cookie = `${COOKIE_NAME}=${token}; path=/; SameSite=Strict`
+  if (typeof window !== "undefined") {
+    localStorage.setItem(TOKEN_KEY, token)
+  }
 }
 
 export function getLocalToken(): string | null {
@@ -11,9 +11,9 @@ export function getLocalToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
 }
 
-export function clearLocalToken(): void {
+export async function clearLocalToken(): Promise<void> {
   if (typeof window !== "undefined") {
     localStorage.removeItem(TOKEN_KEY)
   }
-  document.cookie = `${COOKIE_NAME}=; path=/; max-age=0`
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {})
 }

@@ -4,8 +4,6 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { saveLocalToken } from "@/lib/auth/local"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
-
 export default function LocalSignInPage() {
   const router = useRouter()
   const [username, setUsername] = useState("")
@@ -18,7 +16,7 @@ export default function LocalSignInPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`${API_URL}/auth/login`, {
+      const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
@@ -46,8 +44,9 @@ export default function LocalSignInPage() {
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-sm font-medium">Username</label>
+            <label htmlFor="username" className="text-sm font-medium">Username</label>
             <input
+              id="username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -57,8 +56,9 @@ export default function LocalSignInPage() {
             />
           </div>
           <div className="space-y-1">
-            <label className="text-sm font-medium">Password</label>
+            <label htmlFor="password" className="text-sm font-medium">Password</label>
             <input
+              id="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
