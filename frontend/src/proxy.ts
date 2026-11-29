@@ -7,6 +7,7 @@ function localAuthProxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const isPublic =
     pathname.startsWith("/sign-in") ||
+    pathname.startsWith("/api/") ||
     pathname.startsWith("/_next") ||
     pathname.includes(".")
   if (!isPublic) {
