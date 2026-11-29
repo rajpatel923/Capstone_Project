@@ -19,14 +19,14 @@ import { LedgerSheet } from "@/components/dashboard/ledger-sheet"
 import { StudentForm } from "@/components/dashboard/student-form"
 import { useStudent } from "@/hooks/use-student"
 import { studentsApi } from "@/lib/api/students"
-import { useAuth } from "@clerk/nextjs"
+import { useAppAuth } from "@/hooks/use-app-auth"
 import { toast } from "sonner"
 import type { StudentEnrollResponse } from "@/types/api"
 
 export default function StudentDetailPage(props: PageProps<"/students/[id]">) {
   const { id } = use(props.params)
   const router = useRouter()
-  const { getToken } = useAuth()
+  const { getToken } = useAppAuth()
   const { student, ledger, isLoading, refetch } = useStudent(Number(id))
 
   const [ledgerOpen, setLedgerOpen] = useState(false)
