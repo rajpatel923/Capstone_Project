@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     clerk_secret_key: str = ""
     clerk_publishable_key: str = ""
     clerk_jwt_key: str = ""  # optional PEM public key for offline JWT verification (no JWKS network call)
+
+    # Local auth (used when auth_mode="local")
+    auth_mode: str = "clerk"               # "clerk" | "local"
+    local_admin_username: str = ""
+    local_admin_password_hash: str = ""    # bcrypt hash of admin password
+    local_jwt_secret: str = ""             # random 32-byte hex string
+    local_jwt_expire_minutes: int = 480    # 8 hours
     totp_encryption_key: str = ""  # Fernet 32-byte base64
     range_webhook_secret: str = ""
     rate_limit_per_minute: int = 10
@@ -40,8 +47,16 @@ class Settings(BaseSettings):
     def _check_required_secrets(self) -> "Settings":
         if os.getenv("SKIP_SECRET_VALIDATION"):
             return self
-        if not self.clerk_secret_key:
-            raise ValueError("CLERK_SECRET_KEY is required")
+        if self.auth_mode == "clerk":
+            if not self.clerk_secret_key:
+                raise ValueError("CLERK_SECRET_KEY is required when AUTH_MODE=clerk")
+        elif self.auth_mode == "local":
+            if not self.local_admin_username:
+                raise ValueError("LOCAL_ADMIN_USERNAME is required when AUTH_MODE=local")
+            if not self.local_admin_password_hash:
+                raise ValueError("LOCAL_ADMIN_PASSWORD_HASH is required when AUTH_MODE=local")
+            if not self.local_jwt_secret:
+                raise ValueError("LOCAL_JWT_SECRET is required when AUTH_MODE=local")
         if not self.totp_encryption_key:
             raise ValueError("TOTP_ENCRYPTION_KEY is required")
         if not self.range_webhook_secret:
