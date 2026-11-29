@@ -1,6 +1,10 @@
 import { SignIn } from "@clerk/nextjs"
+import { redirect } from "next/navigation"
+
+const IS_LOCAL = process.env.NEXT_PUBLIC_AUTH_MODE === "local"
 
 export default function SignInPage() {
+  if (IS_LOCAL) redirect("/sign-in/local")
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-50">
       <div className="space-y-4">
