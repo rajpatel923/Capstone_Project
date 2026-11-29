@@ -39,6 +39,10 @@ def create_app() -> FastAPI:
     app.include_router(items.router)
     app.include_router(redemptions.router)
 
+    if settings.auth_mode == "local":
+        from app.routers.auth import router as auth_router
+        app.include_router(auth_router)
+
     @app.get("/health")
     async def health():
         return {"status": "ok"}
