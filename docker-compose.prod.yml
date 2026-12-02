@@ -1,0 +1,118 @@
+# Production Docker Compose — single EC2 instance
+# Usage: docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+#
+# Services exposed via Caddy (HTTPS auto-certs):
+#   yourdomain.com          → frontend (web:3000)
+#   api.yourdomain.com      → backend  (api:8000)   ← ESP32 BACKEND_HOST
+#   range.yourdomain.com    → cyber range (range:5050)
+
+services:
+
+  # ── PostgreSQL ────────────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB:       ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI backend ───────────────────────────────────────────────────────────
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL:              postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      AUTH_MODE:                 ${AUTH_MODE}
+      LOCAL_ADMIN_USERNAME:      ${LOCAL_ADMIN_USERNAME:-}
+      LOCAL_ADMIN_PASSWORD_HASH: ${LOCAL_ADMIN_PASSWORD_HASH:-}
+      LOCAL_JWT_SECRET:          ${LOCAL_JWT_SECRET:-}
+      LOCAL_JWT_EXPIRE_MINUTES:  ${LOCAL_JWT_EXPIRE_MINUTES:-480}
+      TOTP_ENCRYPTION_KEY:       ${TOTP_ENCRYPTION_KEY}
+      RANGE_WEBHOOK_SECRET:      ${RANGE_WEBHOOK_SECRET}
+      CORS_ORIGINS:              ${CORS_ORIGINS}
+      RANGE_SITE_URL:            ${RANGE_SITE_URL}
+      SMTP_HOST:                 ${SMTP_HOST:-}
+      SMTP_PORT:                 ${SMTP_PORT:-587}
+      SMTP_USERNAME:             ${SMTP_USERNAME:-}
+      SMTP_PASSWORD:             ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS:             ${SMTP_STARTTLS:-true}
+      SMTP_FROM:                 ${SMTP_FROM:-}
+      SMTP_FROM_NAME:            ${SMTP_FROM_NAME:-FRZR BURN}
+      CLERK_SECRET_KEY:          ${CLERK_SECRET_KEY:-}
+      CLERK_JWT_KEY:             ${CLERK_JWT_KEY:-}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    command: >
+      sh -c "uv run alembic upgrade head &&
+             uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  # ── Next.js frontend ──────────────────────────────────────────────────────────
+  # NEXT_PUBLIC_* vars are baked into the JS bundle at build time.
+  # BACKEND_API_URL is server-side only (the Next.js proxy reads it at runtime).
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL:               ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-placeholder_pk_xxx}
+        NEXT_PUBLIC_AUTH_MODE:             ${NEXT_PUBLIC_AUTH_MODE}
+        BACKEND_API_URL:                   http://api:8000
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      CLERK_SECRET_KEY:          ${CLERK_SECRET_KEY:-}
+      NEXT_PUBLIC_AUTH_MODE:     ${NEXT_PUBLIC_AUTH_MODE}
+      BACKEND_API_URL:           http://api:8000
+      LOCAL_JWT_SECRET:          ${LOCAL_JWT_SECRET:-}
+      LOCAL_JWT_EXPIRE_MINUTES:  ${LOCAL_JWT_EXPIRE_MINUTES:-480}
+      COOKIE_SECURE:             "true"
+
+  # ── Cyber Range ───────────────────────────────────────────────────────────────
+  range:
+    build: ./demo_cyber_range
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      SECRET_KEY:            ${RANGE_SECRET_KEY}
+      FRZR_BURN_API_URL:     http://api:8000
+      RANGE_WEBHOOK_SECRET:  ${RANGE_WEBHOOK_SECRET}
+
+  # ── Caddy (reverse proxy + auto HTTPS) ────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+      - range
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

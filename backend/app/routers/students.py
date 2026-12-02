@@ -96,6 +96,18 @@ async def enroll_student(body: StudentCreate, db: DbDep, _admin: AdminDep):
     await db.refresh(student)
 
     base = await _enrich_student(student, db)
+
+    try:
+        await send_enrollment_email(
+            to_email=body.email,
+            full_name=body.full_name,
+            member_id=student.member_id,
+            totp_secret=secret,
+            provisioning_uri=provisioning_uri,
+        )
+    except Exception:
+        pass  # email failure is non-fatal for single enroll; student is already created
+
     return StudentEnrollResponse(**base.model_dump(), totp_provisioning_uri=provisioning_uri)
 
 

@@ -1,0 +1,22 @@
+# ── Caddyfile ─────────────────────────────────────────────────────────────────
+# Replace every occurrence of "yourdomain.com" with your actual domain.
+# Caddy fetches Let's Encrypt TLS certs automatically — no extra setup needed.
+# DNS A records for all three subdomains must point to your EC2 Elastic IP.
+#
+#   yourdomain.com        A  <Elastic IP>
+#   api.yourdomain.com    A  <Elastic IP>
+#   range.yourdomain.com  A  <Elastic IP>
+# ─────────────────────────────────────────────────────────────────────────────
+
+yourdomain.com {
+    reverse_proxy web:3000
+}
+
+api.yourdomain.com {
+    # ESP32 firmware: set BACKEND_HOST "https://api.yourdomain.com"
+    reverse_proxy api:8000
+}
+
+range.yourdomain.com {
+    reverse_proxy range:5050
+}

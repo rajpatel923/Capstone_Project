@@ -1,3 +1,4 @@
+const IS_LOCAL = process.env.NEXT_PUBLIC_AUTH_MODE === "local"
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 
 export class APIError extends Error {
@@ -15,12 +16,24 @@ export async function apiFetch<T>(
   getToken: () => Promise<string | null>,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = await getToken()
-  const res = await fetch(`${API_URL}${path}`, {
+  let url: string
+  let authHeader: Record<string, string> = {}
+
+  if (IS_LOCAL) {
+    // Proxy through Next.js so the JWT stays in the HttpOnly cookie and
+    // never touches client JS. getToken is not called in this branch.
+    url = `/api/backend${path}`
+  } else {
+    url = `${API_URL}${path}`
+    const token = await getToken()
+    if (token) authHeader = { Authorization: `Bearer ${token}` }
+  }
+
+  const res = await fetch(url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...authHeader,
       ...(options.headers as Record<string, string> | undefined),
     },
   })
