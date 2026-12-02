@@ -2,9 +2,9 @@
 # Usage: docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
 #
 # Services exposed via Caddy (HTTPS auto-certs):
-#   yourdomain.com          → frontend (web:3000)
-#   api.yourdomain.com      → backend  (api:8000)   ← ESP32 BACKEND_HOST
-#   range.yourdomain.com    → cyber range (range:5050)
+#   capstone.mydomain.com        → frontend (web:3000)
+#   api-capstone.mydomain.com    → backend  (api:8000)   ← ESP32 BACKEND_HOST
+#   range-capstone.mydomain.com  → cyber range (range:5050)
 
 services:
 

@@ -8,10 +8,10 @@
 # ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
-REPO_URL="https://github.com/YOUR_ORG/YOUR_REPO.git"   # ← update this
+REPO_URL="https://github.com/rajpatel923/Capstone_Project.git"   # ← update this
 DEPLOY_DIR="/opt/frzr"
 
-echo "==> Installing Docker..."
+echo "==> Installing Docker..." 
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker "$USER"
 sudo systemctl enable --now docker
@@ -30,7 +30,7 @@ echo ""
 echo "  1. cd $DEPLOY_DIR"
 echo "  2. cp deploy/.env.prod.example deploy/.env.prod"
 echo "  3. nano deploy/.env.prod          # fill in every blank value"
-echo "  4. nano deploy/Caddyfile          # replace yourdomain.com with your domain"
+echo "  4. nano deploy/Caddyfile          # domains are pre-filled; verify they match yours"
 echo "  5. docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build"
 echo ""
 echo "  After step 5, Caddy fetches TLS certs automatically."
