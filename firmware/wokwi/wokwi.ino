@@ -10,19 +10,17 @@
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
-#include <Adafruit_NeoPixel.h>
-#include <Keypad.h>
-#include <ESP32Servo.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <I2CKeyPad.h>
 
 // ============================================================
 // DEPLOYMENT CONFIG — update these before flashing
 // ============================================================
-#define WIFI_SSID       "Wokwi-GUEST"   // For Wokwi sim; replace for real hardware
-#define WIFI_PASSWORD   ""               // Wokwi-GUEST needs no password
+#define WIFI_SSID       "abcdefg"   // For Wokwi sim; replace for real hardware
+#define WIFI_PASSWORD   "Atul2933"               // Wokwi-GUEST needs no password
 #define BACKEND_HOST    "https://old-ways-fix.loca.lt"  // Replace with your prod URL (no trailing slash)
 #define DEVICE_ID       1
 #define DEVICE_API_KEY  "ce1a968467d7eca23afa6c36bc44052a87242805b582f3f2b3ba969a1ecae113"
@@ -33,41 +31,37 @@
 #define SCREEN_HEIGHT 64
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
-// ---- NeoPixel strip ----
-#define STRIP_PIN    4
-#define NUM_PIXELS   3
-Adafruit_NeoPixel strip(NUM_PIXELS, STRIP_PIN, NEO_GRB + NEO_KHZ800);
+// ---- Individual LEDs ----
+#define GREEN_LED   5
+#define BLUE_LED    4
+#define YELLOW_LED  18
+#define RED_LED     23
 
-// ---- 4x4 Keypad ----
-const byte ROWS = 4, COLS = 4;
-char keys[ROWS][COLS] = {
-  {'1','2','3','A'},
-  {'4','5','6','B'},
-  {'7','8','9','C'},
-  {'*','0','#','D'}
-};
-byte rowPins[ROWS] = {13, 12, 14, 27};
-byte colPins[COLS] = {26, 25, 33, 32};
-Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
+// ---- 4x4 Keypad via PCF8574 I2C adapter (0x20) ----
+I2CKeyPad keyPad(0x20);
+// Row-major order: 1 2 3 A / 4 5 6 B / 7 8 9 C / * 0 # D
+// 'N' = no key pressed, 'F' = I2C fault
+char keymap[19] = "D#0*C987B654A321NF";  // reversed: header plugged in backwards
+
+// Returns one character per physical press; 0 while held or idle.
+char readKey() {
+  static char last = 0;
+  char c = keyPad.getChar();
+  if (c == 'N' || c == 'F') { last = 0; return 0; }
+  if (c == last) return 0;
+  last = c;
+  delay(20);   // debounce
+  return c;
+}
 
 // ---- Pins ----
-#define DOOR_PIN    5
 #define BUZZER_PIN  19
-#define LOCK_LED    18
-#define SERVO_PIN   23
-
-// ---- Servo positions ----
-#define SERVO_LOCKED    0
-#define SERVO_UNLOCKED  90
 
 // ---- Config ----
 const unsigned long UNLOCK_DURATION = 3000;  // ms before auto-relock
 
-Servo lockServo;
-
 String enteredCode  = "";
 bool   isUnlocked   = false;
-bool   alarmActive  = false;
 unsigned long unlockTime = 0;
 unsigned long lastHeartbeat = 0;
 const unsigned long HEARTBEAT_INTERVAL = 300000;  // 5 minutes in ms
@@ -77,10 +71,17 @@ void sendDeviceEvent(const char* eventType);
 
 // -------------------------------------------------------
 
+// All existing setStrip(r,g,b) call sites are kept unchanged.
+// Pure red → RED, pure green → GREEN, pure blue → BLUE, r+g mix → YELLOW.
 void setStrip(uint8_t r, uint8_t g, uint8_t b) {
-  for (int i = 0; i < NUM_PIXELS; i++)
-    strip.setPixelColor(i, strip.Color(r, g, b));
-  strip.show();
+  digitalWrite(RED_LED,    LOW);
+  digitalWrite(GREEN_LED,  LOW);
+  digitalWrite(BLUE_LED,   LOW);
+  digitalWrite(YELLOW_LED, LOW);
+  if      (r > 0 && g == 0 && b == 0) digitalWrite(RED_LED,    HIGH);
+  else if (g > 0 && r == 0 && b == 0) digitalWrite(GREEN_LED,  HIGH);
+  else if (b > 0 && r == 0 && g == 0) digitalWrite(BLUE_LED,   HIGH);
+  else if (r > 0 && g > 0)            digitalWrite(YELLOW_LED, HIGH);
 }
 
 void showOLED(const char* line1, const char* line2 = "") {
@@ -94,10 +95,7 @@ void showOLED(const char* line1, const char* line2 = "") {
 }
 
 void doLock() {
-  lockServo.write(SERVO_LOCKED);
-  digitalWrite(LOCK_LED, LOW);
   isUnlocked  = false;
-  alarmActive = false;
   enteredCode = "";
   setStrip(0, 0, 255);          // blue = armed
   showOLED("** FRZR BURN **", "Enter code + #");
@@ -105,8 +103,6 @@ void doLock() {
 }
 
 void doUnlock() {
-  lockServo.write(SERVO_UNLOCKED);
-  digitalWrite(LOCK_LED, HIGH);
   isUnlocked = true;
   unlockTime = millis();
   setStrip(0, 255, 0);          // green = unlocked
@@ -234,16 +230,16 @@ void sendDeviceEvent(const char* eventType) {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(DOOR_PIN,   INPUT_PULLUP);
   pinMode(BUZZER_PIN, OUTPUT);
-  pinMode(LOCK_LED,   OUTPUT);
-
-  lockServo.attach(SERVO_PIN);
-  lockServo.write(SERVO_LOCKED);
+  pinMode(RED_LED,    OUTPUT);
+  pinMode(GREEN_LED,  OUTPUT);
+  pinMode(BLUE_LED,   OUTPUT);
+  pinMode(YELLOW_LED, OUTPUT);
 
   Wire.begin(21, 22);
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
-  strip.begin();
+  if (!keyPad.begin()) Serial.println("[KEYPAD] Adapter not found at 0x20");
+  keyPad.loadKeyMap(keymap);
 
   connectWiFi();
   doLock();
@@ -270,19 +266,8 @@ void loop() {
     sendDeviceEvent("heartbeat");
   }
 
-  // ---- Force-open alarm (door opened while locked) ----
-  bool doorOpen = (digitalRead(DOOR_PIN) == LOW);
-  if (doorOpen && !isUnlocked && !alarmActive) {
-    alarmActive = true;
-    triggerAlarm();
-  } else if (!doorOpen && alarmActive) {
-    alarmActive = false;
-    setStrip(0, 0, 255);
-    showOLED("** FRZR BURN **", "Enter code + #");
-  }
-
   // ---- Keypad ----
-  char key = keypad.getKey();
+  char key = readKey();
   if (!key) return;
 
   Serial.print("Key: "); Serial.println(key);

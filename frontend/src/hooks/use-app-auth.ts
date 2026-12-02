@@ -2,7 +2,7 @@
 
 import { useCallback } from "react"
 import { useAuth } from "@clerk/nextjs"
-import { getLocalToken, clearLocalToken } from "@/lib/auth/local"
+import { clearLocalToken } from "@/lib/auth/local"
 import { useRouter } from "next/navigation"
 
 const IS_LOCAL = process.env.NEXT_PUBLIC_AUTH_MODE === "local"
@@ -17,7 +17,7 @@ export function useAppAuth() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const getToken = useCallback(
     (): Promise<string | null> =>
-      IS_LOCAL ? Promise.resolve(getLocalToken()) : clerk.getToken(),
+      IS_LOCAL ? Promise.resolve(null) : clerk.getToken(),
     IS_LOCAL ? [] : [clerk.getToken],
   )
 

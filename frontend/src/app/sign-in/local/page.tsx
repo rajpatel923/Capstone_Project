@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { saveLocalToken } from "@/lib/auth/local"
 
 export default function LocalSignInPage() {
   const router = useRouter()
@@ -25,8 +24,6 @@ export default function LocalSignInPage() {
         const body = await res.json().catch(() => ({}))
         throw new Error(body.detail ?? "Login failed")
       }
-      const { access_token } = await res.json()
-      saveLocalToken(access_token)
       router.push("/dashboard")
     } catch (err) {
       setError((err as Error).message)

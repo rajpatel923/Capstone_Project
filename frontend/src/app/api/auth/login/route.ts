@@ -14,12 +14,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(err, { status: res.status })
   }
   const { access_token } = await res.json()
-  const response = NextResponse.json({ access_token })
+  const expireSeconds = parseInt(process.env.LOCAL_JWT_EXPIRE_MINUTES ?? "480") * 60
+  const response = NextResponse.json({ ok: true })
   response.cookies.set("frzr_local_token", access_token, {
     httpOnly: true,
     secure: process.env.COOKIE_SECURE === "true",
     sameSite: "strict",
     path: "/",
+    maxAge: expireSeconds,
   })
   return response
 }
